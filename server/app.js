@@ -19,6 +19,7 @@ app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } }));
 app.use(
   cors({
     origin: [
+      'https://munshiyari-digital-trip-cmhe.vercel.app',
       'https://munshiyari-digital-trip-rmhe.vercel.app',
       'https://munshiyari-digital-trip-3zmy.vercel.app',
       'http://localhost:5173',
