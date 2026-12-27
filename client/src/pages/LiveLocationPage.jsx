@@ -117,7 +117,7 @@ export default function LiveLocationPage() {
 
     fetchLocationFor(participant._id, setMyLocation);
 
-    const socket = io('/', {
+    const socket = io('https://munshiyari-digital-trip.onrender.com', {
       auth: { mobileNumber: participant.mobileNumber },
       transports: ['websocket', 'polling'],
     });

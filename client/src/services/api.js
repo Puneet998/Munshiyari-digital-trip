@@ -1,8 +1,8 @@
 import axios from 'axios';
 
 const api = axios.create({
-  baseURL: '/api',
-  timeout: 10000,
+  baseURL: import.meta.env.VITE_API_URL || 'https://munshiyari-digital-trip.onrender.com/api',
+  timeout: 15000,
 });
 
 api.interceptors.request.use((config) => {
