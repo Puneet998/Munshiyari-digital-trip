@@ -135,7 +135,7 @@ export async function seedDatabase() {
   await connectDB();
 
   // Replace participant & coordinator records with the verified 18-member roster
-  await Participant.collection.drop().catch(() => {});
+  await Participant.collection.drop().catch(() => { });
   await Participant.syncIndexes();
   await Coordinator.deleteMany({});
   await Responsibility.deleteMany({});
