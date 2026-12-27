@@ -27,8 +27,19 @@ const NAV_ITEMS = [
 const MOBILE_NAV = NAV_ITEMS.slice(0, 5);
 
 export default function MainLayout() {
-  const { participant, isOnline, lastSynced, logout } = useAuth();
+  const { participant, isOnline, lastSynced, pendingCount, syncState, processSyncQueue, logout } = useAuth();
   const navigate = useNavigate();
+
+  const syncLabel =
+    !isOnline || syncState === 'offline'
+      ? 'Offline – Using Saved Data'
+      : syncState === 'syncing'
+      ? 'Syncing – Uploading Pending Changes'
+      : syncState === 'failed'
+      ? 'Sync Failed – Retry Available'
+      : pendingCount > 0
+      ? `Online – Sync Pending (${pendingCount})`
+      : 'Online – Connected & Synced';
 
   const handleLogout = async () => {
     await logout();
@@ -72,11 +83,16 @@ export default function MainLayout() {
         </nav>
 
         <div className="p-4 border-t border-white/10 space-y-3">
-          <div className="flex items-center justify-between text-xs">
+          <div className="flex flex-col gap-1.5 text-xs">
             <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full ${isOnline ? 'bg-emerald-500/20 text-emerald-300' : 'bg-amber-500/20 text-amber-300'}`}>
-              {isOnline ? <Wifi className="w-3.5 h-3.5" /> : <WifiOff className="w-3.5 h-3.5" />}
-              {isOnline ? 'Online' : 'Offline Mode'}
+              {isOnline ? <Wifi className="w-3.5 h-3.5 shrink-0" /> : <WifiOff className="w-3.5 h-3.5 shrink-0" />}
+              <span className="truncate">{syncLabel}</span>
             </span>
+            {syncState === 'failed' && isOnline && (
+              <button onClick={processSyncQueue} className="text-[11px] text-sky-300 underline text-left">
+                Retry Sync Now
+              </button>
+            )}
           </div>
           {lastSynced && (
             <p className="text-[11px] text-slate-400">

@@ -2,7 +2,7 @@ import Dexie from 'dexie';
 
 export const retreatDb = new Dexie('MunsiyariRetreat2026DB');
 
-retreatDb.version(1).stores({
+retreatDb.version(2).stores({
   participants: '_id, mobileNumber, fullName, isCoordinator',
   itinerary: '_id, dayNumber',
   emergencyContacts: '_id, category, priority',
@@ -11,7 +11,8 @@ retreatDb.version(1).stores({
   tasks: '_id, coordinator, status',
   announcements: '_id, createdAt',
   localNotes: 'dayNumber, updatedAt',
-  pendingSync: '++id, type, createdAt',
+  pendingSync: '++id, operationId, type, status, createdAt',
+  lastGps: 'key',
   vehicle: 'key',
   meta: 'key',
 });

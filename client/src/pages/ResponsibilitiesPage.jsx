@@ -7,7 +7,7 @@ import { cacheCollection, retreatDb } from '../db/retreatDb';
 const STATUS_OPTIONS = ['Pending', 'In Progress', 'Completed'];
 
 export default function ResponsibilitiesPage() {
-  const { participant, isOnline, refreshSyncTime } = useAuth();
+  const { participant, isOnline, refreshSyncTime, enqueueMutation } = useAuth();
   const [coordinators, setCoordinators] = useState([]);
   const [tasks, setTasks] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -37,15 +37,20 @@ export default function ResponsibilitiesPage() {
   }, [isOnline]);
 
   const updateTaskStatus = async (taskId, status) => {
+    // Save locally first
+    setTasks((prev) => prev.map((t) => (t._id === taskId ? { ...t, status } : t)));
+    await retreatDb.tasks.update(taskId, { status });
+
     if (!isOnline) {
-      alert('Task status updates require an internet connection.');
+      await enqueueMutation('TASK_STATUS_UPDATE', { taskId, status });
       return;
     }
     try {
       const { data } = await api.patch(`/responsibilities/tasks/${taskId}/status`, { status });
       setTasks((prev) => prev.map((t) => (t._id === taskId ? data : t)));
-    } catch (err) {
-      alert(err.response?.data?.error || 'Could not update task status.');
+      await retreatDb.tasks.put(data);
+    } catch {
+      await enqueueMutation('TASK_STATUS_UPDATE', { taskId, status });
     }
   };
 
