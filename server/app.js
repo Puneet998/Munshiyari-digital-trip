@@ -18,8 +18,10 @@ const app = express();
 app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } }));
 app.use(
   cors({
-    origin: process.env.CLIENT_URL || 'http://localhost:5173',
+    origin: 'https://munshiyari-digital-trip-3zmy.vercel.app',
     credentials: true,
+    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+    allowedHeaders: ['Content-Type', 'x-participant-mobile'],
   })
 );
 app.use(express.json({ limit: '2mb' }));
