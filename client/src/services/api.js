@@ -1,7 +1,7 @@
 import axios from 'axios';
 
 const api = axios.create({
-  baseURL: 'https://munshiyari-digital-trip.vercel.app/api',
+  baseURL: '/api',
   timeout: 10000,
 });
 

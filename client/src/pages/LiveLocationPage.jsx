@@ -117,9 +117,9 @@ export default function LiveLocationPage() {
 
     fetchLocationFor(participant._id, setMyLocation);
 
-    const socket = io('https://munshiyari-digital-trip.vercel.app', {
+    const socket = io('/', {
       auth: { mobileNumber: participant.mobileNumber },
-      transports: ['polling', 'websocket'],
+      transports: ['websocket', 'polling'],
     });
     socketRef.current = socket;
 

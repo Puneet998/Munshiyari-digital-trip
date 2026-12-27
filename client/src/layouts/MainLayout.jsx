@@ -24,7 +24,7 @@ const NAV_ITEMS = [
   { to: '/responsibilities', label: 'Tasks', icon: CheckSquare },
 ];
 
-const MOBILE_NAV = NAV_ITEMS.slice(0, 5);
+const MOBILE_NAV = NAV_ITEMS;
 
 export default function MainLayout() {
   const { participant, isOnline, lastSynced, pendingCount, syncState, processSyncQueue, logout } = useAuth();
@@ -140,19 +140,19 @@ export default function MainLayout() {
       </main>
 
       {/* Mobile Bottom Navigation */}
-      <nav className="md:hidden fixed bottom-0 inset-x-0 bg-white/95 backdrop-blur-md border-t border-slate-200 z-30 flex justify-around py-1.5 px-1">
+      <nav className="md:hidden fixed bottom-0 inset-x-0 bg-white/95 backdrop-blur-md border-t border-slate-200 z-30 flex justify-between overflow-x-auto py-1.5 px-2 gap-1">
         {MOBILE_NAV.map(({ to, label, icon: Icon }) => (
           <NavLink
             key={to}
             to={to}
             end={to === '/'}
             className={({ isActive }) =>
-              `flex flex-col items-center gap-0.5 px-2 py-1 rounded-lg text-[11px] font-medium ${
+              `flex flex-col items-center gap-0.5 px-2 py-1 rounded-lg text-[10px] font-medium shrink-0 ${
                 isActive ? 'text-mountain-600' : 'text-slate-500'
               }`
             }
           >
-            <Icon className="w-5 h-5" />
+            <Icon className="w-4 h-4" />
             <span>{label}</span>
           </NavLink>
         ))}

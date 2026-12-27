@@ -11,6 +11,12 @@ import {
   Building2,
   Shield,
   Layers,
+  Bus,
+  Users,
+  Wifi,
+  WifiOff,
+  Crosshair,
+  HeartPulse,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import api from '../services/api';
@@ -37,28 +43,64 @@ function MapFocus({ center }) {
 }
 
 export default function EmergencyPage() {
-  const { participant, isOnline, refreshSyncTime } = useAuth();
+  const { participant, isOnline, lastSynced, refreshSyncTime } = useAuth();
   const [contacts, setContacts] = useState([]);
+  const [vehicle, setVehicle] = useState(null);
+  const [coordinators, setCoordinators] = useState([]);
+  const [participants, setParticipants] = useState([]);
+  const [myCoords, setMyCoords] = useState(null);
   const [mapCenter, setMapCenter] = useState(null);
   const [mapLayer, setMapLayer] = useState('street'); // street by default per requirements
 
-  useEffect(() => {
-    async function load() {
-      try {
-        if (isOnline) {
-          const { data } = await api.get('/emergency');
-          setContacts(data);
-          await cacheCollection('emergencyContacts', data);
-          await refreshSyncTime();
-        } else {
-          setContacts(await retreatDb.emergencyContacts.toArray());
+  const loadAll = async () => {
+    try {
+      if (isOnline) {
+        const [emRes, vehRes] = await Promise.all([
+          api.get('/emergency'),
+          api.get('/vehicle'),
+        ]);
+        setContacts(emRes.data);
+        setVehicle(vehRes.data);
+        await cacheCollection('emergencyContacts', emRes.data);
+        if (vehRes.data) await retreatDb.vehicle.put({ key: 'primary', ...vehRes.data });
+
+        if (participant) {
+          const [partRes, respRes] = await Promise.all([
+            api.get('/participants'),
+            api.get('/responsibilities'),
+          ]);
+          setParticipants(partRes.data || []);
+          setCoordinators(respRes.data?.coordinators || []);
+          await cacheCollection('participants', partRes.data || []);
+          await cacheCollection('coordinators', respRes.data?.coordinators || []);
         }
-      } catch {
+        await refreshSyncTime();
+      } else {
         setContacts(await retreatDb.emergencyContacts.toArray());
+        setVehicle(await retreatDb.vehicle.get('primary'));
+        if (participant) {
+          setParticipants(await retreatDb.participants.toArray());
+          setCoordinators(await retreatDb.coordinators.toArray());
+        }
       }
+    } catch {
+      setContacts(await retreatDb.emergencyContacts.toArray());
+      setVehicle(await retreatDb.vehicle.get('primary'));
     }
-    load();
-  }, [isOnline]);
+  };
+
+  useEffect(() => {
+    loadAll();
+  }, [isOnline, participant?._id]);
+
+  const locateMe = () => {
+    if (!('geolocation' in navigator)) return;
+    navigator.geolocation.getCurrentPosition((pos) => {
+      const coords = [pos.coords.latitude, pos.coords.longitude];
+      setMyCoords(coords);
+      setMapCenter(coords);
+    });
+  };
 
   const policeStation = contacts.find((c) => c.name === 'Munsiyari Police Station');
   const chcMunsiyari = contacts.find((c) => c.name === 'Community Health Centre (CHC) Munsiyari');
@@ -85,14 +127,27 @@ export default function EmergencyPage() {
       )}
 
       {/* Header */}
-      <div className="p-5 rounded-2xl bg-red-600 text-white shadow-lg">
-        <div className="flex items-center gap-2">
-          <ShieldAlert className="w-6 h-6" />
-          <h2 className="text-xl font-bold">Emergency Center</h2>
+      <div className="p-5 rounded-2xl bg-red-600 text-white shadow-lg flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <div className="flex items-center gap-2">
+            <ShieldAlert className="w-6 h-6" />
+            <h2 className="text-xl font-bold">Emergency Center</h2>
+          </div>
+          <p className="text-xs text-red-100 mt-1">
+            Verified local emergency facilities • Accessible offline &amp; without login.
+          </p>
         </div>
-        <p className="text-xs text-red-100 mt-1">
-          Verified local emergency facilities • Accessible offline &amp; without login.
-        </p>
+        <div className="flex flex-col items-end gap-1 text-xs">
+          <span className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full font-semibold ${isOnline ? 'bg-white/20 text-white' : 'bg-amber-400 text-slate-900'}`}>
+            {isOnline ? <Wifi className="w-3.5 h-3.5" /> : <WifiOff className="w-3.5 h-3.5" />}
+            {isOnline ? 'Online' : 'Offline Mode'}
+          </span>
+          {lastSynced && (
+            <span className="text-[11px] text-red-100">
+              Synced: {new Date(lastSynced).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+            </span>
+          )}
+        </div>
       </div>
 
       {/* 1. Emergency Quick Dial */}
@@ -221,22 +276,30 @@ export default function EmergencyPage() {
 
       {/* 5. Nearby Emergency Facilities Map */}
       <section id="emergency-map" className="glass-card rounded-2xl overflow-hidden relative z-10">
-        <div className="p-4 border-b border-slate-200 flex items-center justify-between">
+        <div className="p-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
           <h3 className="font-bold text-slate-900 text-sm">Nearby Emergency Facilities</h3>
-          <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl">
-            <Layers className="w-3.5 h-3.5 text-slate-500 ml-1" />
+          <div className="flex items-center gap-2">
             <button
-              onClick={() => setMapLayer('street')}
-              className={`px-2.5 py-1 rounded-lg text-xs font-semibold ${mapLayer === 'street' ? 'bg-navy-900 text-white' : 'text-slate-600'}`}
+              onClick={locateMe}
+              className="px-2.5 py-1 rounded-lg bg-sky-50 text-sky-700 text-xs font-semibold inline-flex items-center gap-1"
             >
-              Street
+              <Crosshair className="w-3.5 h-3.5" /> My Location
             </button>
-            <button
-              onClick={() => setMapLayer('satellite')}
-              className={`px-2.5 py-1 rounded-lg text-xs font-semibold ${mapLayer === 'satellite' ? 'bg-navy-900 text-white' : 'text-slate-600'}`}
-            >
-              Satellite
-            </button>
+            <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl">
+              <Layers className="w-3.5 h-3.5 text-slate-500 ml-1" />
+              <button
+                onClick={() => setMapLayer('street')}
+                className={`px-2.5 py-1 rounded-lg text-xs font-semibold ${mapLayer === 'street' ? 'bg-navy-900 text-white' : 'text-slate-600'}`}
+              >
+                Street
+              </button>
+              <button
+                onClick={() => setMapLayer('satellite')}
+                className={`px-2.5 py-1 rounded-lg text-xs font-semibold ${mapLayer === 'satellite' ? 'bg-navy-900 text-white' : 'text-slate-600'}`}
+              >
+                Satellite
+              </button>
+            </div>
           </div>
         </div>
         <div className="h-80 w-full">
@@ -253,6 +316,11 @@ export default function EmergencyPage() {
               />
             )}
             <MapFocus center={mapCenter} />
+            {myCoords && (
+              <Marker position={myCoords}>
+                <Popup>Your Current Location</Popup>
+              </Marker>
+            )}
             {mapFacilities.map((fac) => (
               <Marker key={fac._id || fac.name} position={[fac.coordinates.lat, fac.coordinates.lng]}>
                 <Popup>
@@ -267,6 +335,84 @@ export default function EmergencyPage() {
           </MapContainer>
         </div>
       </section>
+
+      {/* 6. Vehicle & Driver Emergency Card */}
+      {vehicle && (
+        <section className="glass-card rounded-2xl p-5 space-y-3 border-l-4 border-mountain-600">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Bus className="w-5 h-5 text-mountain-600" />
+              <h3 className="font-bold text-slate-900">Vehicle &amp; Driver Emergency Info</h3>
+            </div>
+            <span className="px-3 py-1 rounded-xl bg-navy-900 text-white text-xs font-bold">
+              {vehicle.registrationNumber}
+            </span>
+          </div>
+          <p className="text-xs text-slate-600">
+            <strong>Driver:</strong> {vehicle.driverName} • <strong>Vehicle:</strong> {vehicle.vehicleType}
+          </p>
+          <a
+            href={`tel:${vehicle.driverMobile}`}
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-semibold"
+          >
+            <Phone className="w-3.5 h-3.5" /> Call Driver ({vehicle.driverMobile})
+          </a>
+        </section>
+      )}
+
+      {/* 7. Coordinator & Participant Emergency Directory (Authenticated Only) */}
+      {participant && coordinators.length > 0 && (
+        <section className="glass-card rounded-2xl p-5 space-y-3">
+          <div className="flex items-center gap-2">
+            <Users className="w-5 h-5 text-navy-900" />
+            <h3 className="font-bold text-slate-900">Coordinator Emergency Directory</h3>
+          </div>
+          <div className="grid sm:grid-cols-2 gap-2.5">
+            {coordinators
+              .filter((c) => c.name !== 'SURAJ KUSHWAHA')
+              .map((c) => (
+                <div key={c._id} className="p-3 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="font-semibold text-xs text-slate-900 truncate">{c.name}</p>
+                    <p className="text-[11px] text-slate-500 truncate">{c.role}</p>
+                  </div>
+                  {c.mobileNumber && c.mobileNumber !== 'Pending Verification' && (
+                    <a href={`tel:${c.mobileNumber}`} className="px-2.5 py-1.5 rounded-lg bg-emerald-600 text-white text-[11px] font-semibold shrink-0">
+                      Call
+                    </a>
+                  )}
+                </div>
+              ))}
+          </div>
+        </section>
+      )}
+
+      {participant && participants.some((p) => p.emergencyContacts?.length > 0 || p.specialHealthRequirements) && (
+        <section className="glass-card rounded-2xl p-5 space-y-3">
+          <h3 className="font-bold text-slate-900 text-sm">Authorized Participant Emergency Contacts</h3>
+          <div className="grid sm:grid-cols-2 gap-2.5">
+            {participants
+              .filter((p) => p.emergencyContacts?.length > 0 || p.specialHealthRequirements)
+              .map((p) => (
+                <div key={p._id} className="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5">
+                  <p className="font-semibold text-xs text-slate-900">{p.fullName}</p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {(p.emergencyContacts || []).map((num) => (
+                      <a key={num} href={`tel:${num}`} className="px-2 py-0.5 rounded-lg bg-red-50 text-red-700 text-[11px] font-semibold inline-flex items-center gap-1">
+                        <Phone className="w-3 h-3" /> {num}
+                      </a>
+                    ))}
+                  </div>
+                  {p.specialHealthRequirements && (
+                    <p className="text-[11px] text-rose-700 flex items-center gap-1">
+                      <HeartPulse className="w-3 h-3 shrink-0" /> {p.specialHealthRequirements}
+                    </p>
+                  )}
+                </div>
+              ))}
+          </div>
+        </section>
+      )}
     </div>
   );
 }
