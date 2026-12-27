@@ -1,0 +1,14 @@
+@import 'leaflet/dist/leaflet.css';
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer utilities {
+  .glass-card {
+    @apply bg-white/85 backdrop-blur-md border border-white/60 shadow-lg shadow-slate-900/5;
+  }
+  .himalayan-gradient {
+    background: linear-gradient(135deg, #061124 0%, #0B1D3A 50%, #1E4E79 100%);
+  }
+}
